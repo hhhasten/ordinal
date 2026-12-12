@@ -22,8 +22,9 @@ interface LoginResponse {
     user: UserInfo;
 }
 
-interface ApiError {
-    error?: string;
+interface ApiProblemDetails {
+    title?: string;
+    detail?: string;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -40,8 +41,8 @@ async function apiPost<T>(url: string, body: object): Promise<T> {
         body: JSON.stringify(body),
     });
     if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as ApiError | null;
-        throw new Error(data?.error ?? "Request failed");
+        const data = (await res.json().catch(() => null)) as ApiProblemDetails | null;
+        throw new Error(data?.detail ?? data?.title ?? "Request failed");
     }
     return res.json();
 }
