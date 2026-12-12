@@ -22,6 +22,10 @@ interface LoginResponse {
     user: UserInfo;
 }
 
+interface ApiError {
+    error?: string;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const API_AUTH = "http://localhost:5055/api/auth";
@@ -36,8 +40,8 @@ async function apiPost<T>(url: string, body: object): Promise<T> {
         body: JSON.stringify(body),
     });
     if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Request failed");
+        const data = (await res.json().catch(() => null)) as ApiError | null;
+        throw new Error(data?.error ?? "Request failed");
     }
     return res.json();
 }
