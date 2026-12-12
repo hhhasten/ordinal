@@ -2,7 +2,6 @@
 using TaskTrackerApp.Api.Data;
 using TaskTrackerApp.Api.DTOs;
 using TaskTrackerApp.Api.Entities;
-using TaskTrackerApp.Api.Enums;
 using TaskTrackerApp.Api.Exceptions;
 
 namespace TaskTrackerApp.Api.Services;
