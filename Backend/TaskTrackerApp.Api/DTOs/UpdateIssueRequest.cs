@@ -5,5 +5,5 @@ namespace TaskTrackerApp.Api.DTOs;
 
 public record UpdateIssueRequest(
     [Required] [MaxLength(100)] string Title,
-    [MaxLength(500)] string Description,
-    [EnumDataType(typeof(IssueStatus))] IssueStatus Status);
+    [MaxLength(500)] string Description
+    );

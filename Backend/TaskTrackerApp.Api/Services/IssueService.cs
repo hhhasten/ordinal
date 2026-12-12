@@ -71,8 +71,6 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
 
         issue.Title = request.Title;
         issue.Description = request.Description;
-        issue.Status = request.Status;
-        
         await context.SaveChangesAsync();
 
         return MapIssueResponse(issue);
