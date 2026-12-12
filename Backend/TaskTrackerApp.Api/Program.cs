@@ -89,6 +89,12 @@ builder.Services.AddControllers()
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 app.UseCors("ReactPolicy");
