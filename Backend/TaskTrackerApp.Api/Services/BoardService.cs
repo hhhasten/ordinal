@@ -20,7 +20,6 @@ public partial class BoardService(AppDbContext context, ILogger<BoardService> lo
             UserId = userId,
             User = creator
         };
-        board.Issues.Add(new Issue { Title = "Touch some grass", Description = "Fr dude go outside", Status = IssueStatus.ToDo });
 
         context.Boards.Add(board);
         await context.SaveChangesAsync();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, type UserInfo } from "../context/AuthContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -17,6 +17,16 @@ interface FormState {
     password: string;
 }
 
+interface LoginResponse {
+    token: string;
+    user: UserInfo;
+}
+
+interface ApiProblemDetails {
+    title?: string;
+    detail?: string;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const API_AUTH = "http://localhost:5055/api/auth";
@@ -31,8 +41,8 @@ async function apiPost<T>(url: string, body: object): Promise<T> {
         body: JSON.stringify(body),
     });
     if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.message ?? "Request failed");
+        const data = (await res.json().catch(() => null)) as ApiProblemDetails | null;
+        throw new Error(data?.detail ?? data?.title ?? "Request failed");
     }
     return res.json();
 }
@@ -68,7 +78,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                 });
             }
 
-            const { token, user } = await apiPost<{ token: string; user: unknown }>(
+            const { token, user } = await apiPost<LoginResponse>(
                 `${API_AUTH}/login`,
                 { email: form.email, password: form.password }
             );

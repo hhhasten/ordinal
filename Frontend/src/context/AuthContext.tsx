@@ -8,7 +8,7 @@ export interface BoardConfig {
     title: string;
 }
 
-interface UserInfo {
+export interface UserInfo {
     id: number;
     email: string;
     username: string;

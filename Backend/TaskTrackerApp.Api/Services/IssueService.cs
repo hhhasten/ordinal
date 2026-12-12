@@ -2,7 +2,6 @@
 using TaskTrackerApp.Api.Data;
 using TaskTrackerApp.Api.DTOs;
 using TaskTrackerApp.Api.Entities;
-using TaskTrackerApp.Api.Enums;
 using TaskTrackerApp.Api.Exceptions;
 
 namespace TaskTrackerApp.Api.Services;
@@ -71,8 +70,6 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
 
         issue.Title = request.Title;
         issue.Description = request.Description;
-        issue.Status = request.Status;
-        
         await context.SaveChangesAsync();
 
         return MapIssueResponse(issue);
