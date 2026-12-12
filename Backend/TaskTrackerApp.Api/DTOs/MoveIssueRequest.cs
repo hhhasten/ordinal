@@ -4,7 +4,6 @@ using TaskTrackerApp.Api.Enums;
 namespace TaskTrackerApp.Api.DTOs;
 
 public record MoveIssueRequest(
-    [EnumDataType(typeof(IssueStatus))]
-    IssueStatus NewStatus,
-    double? PrevOrder,
-    double? NextOrder);
+    [property: EnumDataType(typeof(IssueStatus))] IssueStatus NewStatus,
+    [property: Range(0, double.MaxValue)] double? PrevOrder,
+    [property: Range(0, double.MaxValue)] double? NextOrder);

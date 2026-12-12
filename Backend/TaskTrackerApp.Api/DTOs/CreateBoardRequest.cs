@@ -1,3 +1,6 @@
-﻿namespace TaskTrackerApp.Api.DTOs;
+﻿using System.ComponentModel.DataAnnotations;
 
-public record CreateBoardRequest(string Title);
+namespace TaskTrackerApp.Api.DTOs;
+
+public record CreateBoardRequest(
+    [property: Required, StringLength(100, MinimumLength = 1)] string Title);

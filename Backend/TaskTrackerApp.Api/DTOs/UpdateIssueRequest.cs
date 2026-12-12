@@ -1,9 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using TaskTrackerApp.Api.Enums;
 
 namespace TaskTrackerApp.Api.DTOs;
 
 public record UpdateIssueRequest(
-    [Required] [MaxLength(100)] string Title,
-    [MaxLength(500)] string Description
-    );
+    [property: Required, StringLength(150, MinimumLength = 1)] string Title,
+    [property: StringLength(200)] string Description);
