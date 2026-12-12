@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, type UserInfo } from "../context/AuthContext";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -15,6 +15,11 @@ interface FormState {
     email: string;
     username: string;
     password: string;
+}
+
+interface LoginResponse {
+    token: string;
+    user: UserInfo;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -68,7 +73,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                 });
             }
 
-            const { token, user } = await apiPost<{ token: string; user: unknown }>(
+            const { token, user } = await apiPost<LoginResponse>(
                 `${API_AUTH}/login`,
                 { email: form.email, password: form.password }
             );
