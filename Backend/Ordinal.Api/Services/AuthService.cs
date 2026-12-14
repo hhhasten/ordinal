@@ -4,7 +4,9 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Ordinal.Api.Configuration;
 using Ordinal.Api.Data;
 using Ordinal.Api.DTOs;
 using Ordinal.Api.Entities;
@@ -12,8 +14,13 @@ using Ordinal.Api.Exceptions;
 
 namespace Ordinal.Api.Services;
 
-public partial class AuthService(AppDbContext context, ILogger<IAuthService> logger, IConfiguration configuration) : IAuthService
+public partial class AuthService(
+    AppDbContext context, 
+    ILogger<IAuthService> logger, 
+    IOptions<JwtSettings> jwtOptions) : IAuthService
 {
+    private readonly JwtSettings _jwt = jwtOptions.Value;
+    
     public async Task<int> RegisterAsync(RegisterRequest request)
     {
         var email = request.Email.Trim();
@@ -64,6 +71,7 @@ public partial class AuthService(AppDbContext context, ILogger<IAuthService> log
         
         return user.Id;
     }
+    
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var email = request.Email.Trim();
@@ -74,8 +82,8 @@ public partial class AuthService(AppDbContext context, ILogger<IAuthService> log
             throw new UnauthorizedException("User with this email does not exist");
         }
 
-        var secretKey = configuration["JwtSettings:SecretKey"];
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!));
+        var secretKey = _jwt.SecretKey;
+        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
         List<Claim> claims = [
@@ -85,10 +93,10 @@ public partial class AuthService(AppDbContext context, ILogger<IAuthService> log
         ];
 
         var token = new JwtSecurityToken(
-            issuer: configuration["JwtSettings:Issuer"],
-            audience: configuration["JwtSettings:Audience"],
+            issuer: _jwt.Issuer,
+            audience: _jwt.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(double.Parse(configuration["JwtSettings:ExpiryMinutes"]!)),
+            expires: DateTime.UtcNow.AddMinutes(_jwt.ExpiryMinutes),
             signingCredentials: credentials);
 
         var tokenString = new JwtSecurityTokenHandler().WriteToken(token);

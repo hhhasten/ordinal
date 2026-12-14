@@ -1,7 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
+using Ordinal.Api.Configuration;
 using Ordinal.Api.DTOs;
 using Ordinal.Api.Data;
 using Ordinal.Api.Exceptions;
@@ -32,9 +33,15 @@ public class AuthServiceTests
     {
         var context = await GetDbContextAsync();
         var mockAuthService = new Mock<ILogger<IAuthService>>();
-        var mockConfiguration= new Mock<IConfiguration>();
+        var jwtOptions = Options.Create(new JwtSettings
+        {
+            SecretKey = new string('x', 32),
+            Issuer = "test-issuer",
+            Audience = "test-audience",
+            ExpiryMinutes = 60
+        });
         
-        var service = new AuthService(context, mockAuthService.Object, mockConfiguration.Object);
+        var service = new AuthService(context, mockAuthService.Object, jwtOptions);
 
         var request = new RegisterRequest(invalidEmail, "TestUser", "Password123");
         

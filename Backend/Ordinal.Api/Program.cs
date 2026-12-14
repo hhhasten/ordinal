@@ -2,8 +2,10 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Ordinal.Api.Configuration;
 using Scalar.AspNetCore;
 using Serilog;
 using Ordinal.Api.Data;
@@ -20,8 +22,10 @@ try
     var builder = WebApplication.CreateBuilder(args);
     var connectionString = builder.Configuration.GetConnectionString("Default-PostgreSQL");
 
-    var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-    var secretKey = jwtSettings["SecretKey"];
+    builder.Services.AddOptions<JwtSettings>()
+        .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
 
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
@@ -43,20 +47,25 @@ try
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
             options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
         })
-        .AddJwtBearer(options =>
+        .AddJwtBearer();
+
+    builder.Services
+        .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+        .Configure<IOptions<JwtSettings>>((options, jwtOptions) =>
         {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
+            var jwt = jwtOptions.Value;
+
+            options.TokenValidationParameters = new TokenValidationParameters {
                 ValidateIssuer = true,
-                ValidIssuer = jwtSettings["Issuer"],
+                ValidIssuer = jwt.Issuer,
 
                 ValidateAudience = true,
-                ValidAudience = jwtSettings["Audience"],
+                ValidAudience = jwt.Audience,
 
                 ValidateLifetime = true,
 
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!))
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SecretKey))
             };
         });
 
@@ -93,6 +102,9 @@ try
 
     await using (var scope = app.Services.CreateAsyncScope())
     {
+        // Fail fast on invalid configuration before touching the database.
+        _ = scope.ServiceProvider.GetRequiredService<IOptions<JwtSettings>>().Value;
+
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
     }
