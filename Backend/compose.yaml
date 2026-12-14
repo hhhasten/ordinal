@@ -1,18 +1,18 @@
 ﻿services:
-  tasktrackerapp.api:
-    image: tasktrackerapp.api
+  ordinal-api:
+    image: ordinal-api
     build:
       context: .
-      dockerfile: TaskTrackerApp.Api/Dockerfile
+      dockerfile: Ordinal.Api/Dockerfile
     ports:
       - "5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_HTTP_PORTS=8080
-      - ConnectionStrings__Default-PostgreSQL=Host=db;Port=5432;Database=task_db;Username=postgres;Password=1234
+      - ConnectionStrings__Default-PostgreSQL=Host=db;Port=5432;Database=ordinal_db;Username=postgres;Password=1234
       - JwtSettings__SecretKey=CHANGE_ME_SUPER_SECRET_KEY_FOR_LOCAL_DEV_ONLY
-      - JwtSettings__Issuer=TaskTrackerApi
-      - JwtSettings__Audience=TaskTrackerClient
+      - JwtSettings__Issuer=OrdinalApi
+      - JwtSettings__Audience=OrdinalClient
     depends_on:
       db:
         condition: service_healthy
@@ -22,7 +22,7 @@
     container_name: postgres_db
     restart: always
     environment:
-      - POSTGRES_DB=task_db
+      - POSTGRES_DB=ordinal_db
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=1234
     ports:

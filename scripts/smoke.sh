@@ -6,9 +6,9 @@ EMAIL="smoke@example.com"
 PASSWORD="Password123"
 
 ASPNETCORE_URLS="$BASE_URL" \
-  dotnet run --project Backend/TaskTrackerApp.Api --no-build --no-launch-profile &
+  dotnet run --project Backend/Ordinal.Api --no-build --no-launch-profile &
 API_PID=$!
-trap 'kill "$API_PID" 2>/dev/null || true; pkill -f TaskTrackerApp.Api 2>/dev/null || true' EXIT
+trap 'kill "$API_PID" 2>/dev/null || true; pkill -f Ordinal.Api 2>/dev/null || true' EXIT
 
 for _ in $(seq 1 30); do
   if curl -sf "$BASE_URL/health" > /dev/null; then

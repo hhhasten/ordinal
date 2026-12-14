@@ -1,4 +1,4 @@
-# Task tracker app by hhhasten
+# Ordinal
 ### My kanban board, where I implemented all of my skills in web development
 Made for Kyiv National University, FiT, IPZ-13-7
 ___
@@ -22,8 +22,8 @@ ___
 - **.NET 10 SDK**, optional for local development
 ### Clone repository
 ```bash
-git clone https://github.com/hhhasten/task-tracker-app.git)
-cd task-tracker-app/Backend
+git clone https://github.com/hhhasten/ordinal.git
+cd ordinal/Backend
 ```
 ### Run docker compose
 ```
