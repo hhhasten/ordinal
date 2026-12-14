@@ -61,7 +61,8 @@ try
         {
             var jwt = jwtOptions.Value;
 
-            options.TokenValidationParameters = new TokenValidationParameters {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
                 ValidateIssuer = true,
                 ValidIssuer = jwt.Issuer,
 
@@ -84,7 +85,7 @@ try
 
     builder.Services.AddOpenApi(options =>
     {
-        options.AddDocumentTransformer((document, context, cancellationToken) =>
+        options.AddDocumentTransformer((document, _, _) =>
         {
             document.Components ??= new OpenApiComponents();
             document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();

@@ -38,7 +38,6 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             }
 
             context.Response.StatusCode = status;
-            context.Response.ContentType = "application/problem+json";
 
             var problem = new ProblemDetails
             {
