@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: task_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default-PostgreSQL: Host=localhost;Port=5432;Database=task_db;Username=postgres;Password=postgres
+      JwtSettings__SecretKey: ci-test-secret-key-at-least-32-bytes-long
+      JwtSettings__Issuer: TaskTrackerApi
+      JwtSettings__Audience: TaskTrackerClient
+      JwtSettings__ExpiryMinutes: "60"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Restore
+        run: dotnet restore Backend/TaskTrackerApp.slnx
+
+      - name: Build
+        run: dotnet build Backend/TaskTrackerApp.slnx --no-restore -warnaserror
+
+      - name: Test
+        run: dotnet test Backend/TaskTrackerApp.slnx --no-build
+
+      - name: Apply migrations to clean Postgres
+        run: dotnet ef database update --project Backend/TaskTrackerApp.Api --no-build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
