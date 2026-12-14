@@ -35,12 +35,18 @@ try
     builder.Services.AddDbContext<AppDbContext>(options => options
         .UseNpgsql(connectionString));
 
+    var allowedOrigins = builder.Configuration
+        .GetSection("Cors:AllowedOrigins")
+        .Get<string[]>() ?? [];
+
     builder.Services.AddCors(options =>
-        options.AddPolicy("ReactPolicy", policy =>
+    {
+        options.AddPolicy("FrontendPolicy", policy =>
             policy
-                .WithOrigins("http://localhost:5173")
+                .WithOrigins(allowedOrigins)
                 .AllowAnyHeader()
-                .AllowAnyMethod()));
+                .AllowAnyMethod());
+    });
 
     builder.Services.AddAuthentication(options =>
         {
@@ -111,7 +117,7 @@ try
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
 
-    app.UseCors("ReactPolicy");
+    app.UseCors("FrontendPolicy");
 
     app.UseAuthentication();
     app.UseAuthorization();
