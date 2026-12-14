@@ -1,0 +1,6 @@
+# Store text files with LF in the repository, let the working tree follow the OS.
+# This keeps Windows (CRLF) and Linux/CI (LF) checkouts working with the same rules.
+* text=auto
+
+# Shell scripts must always be LF, even on Windows: a CRLF shebang breaks bash on Linux.
+*.sh text eol=lf
