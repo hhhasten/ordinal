@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Npgsql;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -16,42 +16,58 @@ public partial class AuthService(AppDbContext context, ILogger<IAuthService> log
 {
     public async Task<int> RegisterAsync(RegisterRequest request)
     {
-        /*var emailValidator = new EmailAddressAttribute();
-        if (!emailValidator.IsValid(request.Email))
-        {
-            throw new ArgumentException("Invalid email format");
-        }*/
+        var email = request.Email.Trim();
+        var username = request.Username.Trim();
         
         var emailRegex = new Regex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
-        if (!emailRegex.IsMatch(request.Email))
+        if (!emailRegex.IsMatch(email))
         {
             throw new BadRequestException("Invalid email format");
         }
         
-        if (await context.Users.AnyAsync(u => u.Email == request.Email))
+        if (await context.Users.AnyAsync(u => u.Email == email))
         {
-            throw new BadRequestException("User with this email already exists");
+            throw new ConflictException("User with this email already exists");
         }
-        if (await context.Users.AnyAsync(u => u.Username == request.Username))
+        if (await context.Users.AnyAsync(u => u.Username == username))
         {
             throw new ConflictException("User with this username already exists");
         }
+        
         var user = new User {
-            Email = request.Email,
-            Username = request.Username,
+            Email = email,
+            Username = username,
             CreatedAt = DateTime.UtcNow,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password)
         };
 
         context.Users.Add(user);
-        await context.SaveChangesAsync();
-        LogUserRegistered(user.Email, user.Username, user.Id);
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch(DbUpdateException ex) 
+            when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+        {
+            if (pg.ConstraintName == "IX_Users_Email")
+            {
+                throw new ConflictException("User with this email already exists");
+            }
+            if (pg.ConstraintName == "IX_Users_Username")
+            {
+                throw new ConflictException("User with this username already exists");
+            }
+            
+            throw;
+        }
+        LogUserRegistered(email, username, user.Id);
         
         return user.Id;
     }
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+        var email = request.Email.Trim();
+        var user = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
         
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
