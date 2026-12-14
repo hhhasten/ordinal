@@ -51,6 +51,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithOne(p => p.User)
                 .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(u => u.Email)
+                .IsRequired()
+                .HasMaxLength(100)
+                .HasColumnType("citext");
+            
+            entity.Property(u => u.Username)
+                .IsRequired()
+                .HasMaxLength(50)
+                .HasColumnType("citext");
+
+            entity.Property(u => u.PasswordHash)
+                .IsRequired()
+                .HasMaxLength(100);
+            
+            entity.HasIndex(u => u.Email).IsUnique();
+            entity.HasIndex(u => u.Username).IsUnique();
         });
     }
 }

@@ -119,6 +119,10 @@ try
     app.Run();
     return 0;
 }
+catch (HostAbortedException)
+{
+    throw;
+}
 catch (Exception ex)
 {
     Log.Fatal(ex, "Host terminated unexpectedly");
