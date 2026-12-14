@@ -116,6 +116,14 @@ try
 
     app.MapControllers();
 
+    app.MapGet("/health", async (AppDbContext db) =>
+    {
+        var canConnect = await db.Database.CanConnectAsync();
+        return canConnect
+            ? Results.Ok(new { status = "ok" })
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    });
+    
     app.Run();
     return 0;
 }

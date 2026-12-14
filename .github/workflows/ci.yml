@@ -55,6 +55,9 @@ jobs:
       - name: Apply migrations to clean Postgres
         run: dotnet ef database update --project Backend/TaskTrackerApp.Api --no-build
 
+      - name: Smoke test API
+        run: bash scripts/smoke.sh
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
