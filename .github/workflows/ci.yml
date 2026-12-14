@@ -49,6 +49,9 @@ jobs:
       - name: Build
         run: dotnet build Backend/Ordinal.slnx --no-restore -warnaserror
 
+      - name: Check formatting
+        run: dotnet format Backend/Ordinal.slnx --verify-no-changes --no-restore
+
       - name: Test
         run: dotnet test Backend/Ordinal.slnx --no-build
 
