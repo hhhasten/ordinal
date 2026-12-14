@@ -19,42 +19,43 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
             .Select(i => (double?)i.Order)
             .MaxAsync() ?? 0.0;
 
-        var issue = new Issue() {
+        var issue = new Issue()
+        {
             Title = request.Title,
             Description = request.Description ?? string.Empty,
             BoardId = request.BoardId,
             Status = request.Status,
             Order = maxOrder + 1000.0
         };
-        
+
         context.Issues.Add(issue);
         await context.SaveChangesAsync();
         LogIssueCreated(issue.Id, issue.Title, issue.BoardId);
-        
+
         return MapIssueResponse(issue);
     }
-    
+
     public async Task<IssueResponse> GetAsync(int id, int userId)
     {
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
-        
+
         return MapIssueResponse(issue);
     }
-    
+
     public async Task<List<IssueResponse>> GetByBoardIdAsync(int boardId, int userId)
     {
         var boardExists = await context.Boards.AnyAsync(b => b.Id == boardId && b.UserId == userId);
-        
+
         if (!boardExists)
             throw new NotFoundException($"Board with ID {boardId} does not exist or access denied");
-        
+
         return await context.Issues
             .Where(i => i.BoardId == boardId)
             .OrderBy(i => i.Order)
             .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order))
             .ToListAsync();
     }
-    
+
     public async Task DeleteAsync(int id, int userId)
     {
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
@@ -63,7 +64,7 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
         await context.SaveChangesAsync();
         LogIssueDeleted(issue.Id, issue.Title, issue.BoardId);
     }
-    
+
     public async Task<IssueResponse> UpdateAsync(int id, UpdateIssueRequest request, int userId)
     {
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
@@ -74,23 +75,24 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
 
         return MapIssueResponse(issue);
     }
-    
+
     public async Task<IssueResponse> MoveAsync(int id, MoveIssueRequest request, int userId)
     {
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
 
-        double newOrder = ( request.PrevOrder, request.NextOrder ) switch {
-            (null, {} next) => next / 2.0,
-            ({} prev, null) => prev + 1000.0,
+        double newOrder = (request.PrevOrder, request.NextOrder) switch
+        {
+            (null, { } next) => next / 2.0,
+            ({ } prev, null) => prev + 1000.0,
             (null, null) => 1000.0,
-            ({} prev, {} next) => (prev + next) / 2.0
+            ({ } prev, { } next) => (prev + next) / 2.0
         };
 
         issue.Order = newOrder;
         issue.Status = request.NewStatus;
 
         await context.SaveChangesAsync();
-        
+
         return MapIssueResponse(issue);
     }
 
@@ -98,15 +100,15 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
         Level = LogLevel.Debug,
         Message = "Issue {id} \"{title}\" was deleted successfully from board {boardId}")]
     public partial void LogIssueDeleted(int id, string title, int boardId);
-    
+
     [LoggerMessage(
         Level = LogLevel.Debug,
         Message = "Issue {id} \"{title}\" was created in board {boardId}")]
     public partial void LogIssueCreated(int id, string title, int boardId);
-    
+
     private static IssueResponse MapIssueResponse(Issue issue)
         => new IssueResponse(issue.Id, issue.Title, issue.Description, issue.Status.ToString(), issue.Order);
-    
+
     private async Task<Issue> GetIssueAndCheckAccessAsync(int id, int userId)
     {
         var issue = await context.Issues

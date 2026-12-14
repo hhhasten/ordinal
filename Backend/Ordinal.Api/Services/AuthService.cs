@@ -15,23 +15,23 @@ using Ordinal.Api.Exceptions;
 namespace Ordinal.Api.Services;
 
 public partial class AuthService(
-    AppDbContext context, 
-    ILogger<IAuthService> logger, 
+    AppDbContext context,
+    ILogger<IAuthService> logger,
     IOptions<JwtSettings> jwtOptions) : IAuthService
 {
     private readonly JwtSettings _jwt = jwtOptions.Value;
-    
+
     public async Task<int> RegisterAsync(RegisterRequest request)
     {
         var email = request.Email.Trim();
         var username = request.Username.Trim();
-        
+
         var emailRegex = new Regex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
         if (!emailRegex.IsMatch(email))
         {
             throw new BadRequestException("Invalid email format");
         }
-        
+
         if (await context.Users.AnyAsync(u => u.Email == email))
         {
             throw new ConflictException("User with this email already exists");
@@ -40,8 +40,9 @@ public partial class AuthService(
         {
             throw new ConflictException("User with this username already exists");
         }
-        
-        var user = new User {
+
+        var user = new User
+        {
             Email = email,
             Username = username,
             CreatedAt = DateTime.UtcNow,
@@ -53,7 +54,7 @@ public partial class AuthService(
         {
             await context.SaveChangesAsync();
         }
-        catch(DbUpdateException ex) 
+        catch (DbUpdateException ex)
             when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
         {
             if (pg.ConstraintName == "IX_Users_Email")
@@ -64,19 +65,19 @@ public partial class AuthService(
             {
                 throw new ConflictException("User with this username already exists");
             }
-            
+
             throw;
         }
         LogUserRegistered(email, username, user.Id);
-        
+
         return user.Id;
     }
-    
+
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var email = request.Email.Trim();
         var user = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
-        
+
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
             throw new UnauthorizedException("User with this email does not exist");
@@ -100,13 +101,13 @@ public partial class AuthService(
             signingCredentials: credentials);
 
         var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
-        
+
         return new AuthResponse(
             Token: tokenString,
             User: new UserInfo(user.Id, user.Email, user.Username)
         );
     }
-    
+
     [LoggerMessage(
         Level = LogLevel.Debug,
         Message = "User: {email} {username}, registered with id: {id}")]

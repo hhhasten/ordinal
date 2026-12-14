@@ -69,9 +69,9 @@ public class IssuesController(IIssueService service) : ControllerBase
     [HttpPut("{id:int}")]
     [ProducesResponseType(typeof(IssueResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateAsync(int id, UpdateIssueRequest request) 
+    public async Task<IActionResult> UpdateAsync(int id, UpdateIssueRequest request)
         => Ok(await service.UpdateAsync(id, request, User.GetId()));
-    
+
     /// <summary>
     /// Changes issue status (Moves issue to specified column)
     /// </summary>

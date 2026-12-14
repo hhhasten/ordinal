@@ -20,7 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithOne(i => i.Board)
                 .HasForeignKey(i => i.BoardId)
                 .OnDelete(DeleteBehavior.Cascade);
-            
+
             entity
                 .Property(p => p.Title)
                 .IsRequired()
@@ -29,7 +29,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .Property(p => p.Description)
                 .HasMaxLength(200);
         });
-        
+
         modelBuilder.Entity<Issue>(entity =>
         {
             entity
@@ -55,7 +55,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .IsRequired()
                 .HasMaxLength(100)
                 .HasColumnType("citext");
-            
+
             entity.Property(u => u.Username)
                 .IsRequired()
                 .HasMaxLength(50)
@@ -64,7 +64,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(u => u.PasswordHash)
                 .IsRequired()
                 .HasMaxLength(100);
-            
+
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();
         });

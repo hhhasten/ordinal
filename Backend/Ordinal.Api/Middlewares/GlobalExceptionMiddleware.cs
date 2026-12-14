@@ -15,11 +15,11 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
         {
             var (status, title, detail) = exception switch
             {
-                NotFoundException     => (404, "Not Found", exception.Message),
-                ConflictException     => (409, "Conflict", exception.Message),
+                NotFoundException => (404, "Not Found", exception.Message),
+                ConflictException => (409, "Conflict", exception.Message),
                 UnauthorizedException => (401, "Unauthorized", exception.Message),
-                BadRequestException   => (400, "Bad Request", exception.Message),
-                _                     => (500, "Internal Server Error", "An unexpected error occurred.")
+                BadRequestException => (400, "Bad Request", exception.Message),
+                _ => (500, "Internal Server Error", "An unexpected error occurred.")
             };
 
             if (status >= 500)
@@ -48,7 +48,7 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
                 Type = $"https://httpstatuses.io/{status}",
             };
             problem.Extensions["traceId"] = context.TraceIdentifier;
-            
+
             context.Response.ContentType = "application/problem+json";
             await context.Response.WriteAsJsonAsync(problem);
         }

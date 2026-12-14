@@ -23,9 +23,9 @@ public class BoardsController(IBoardService service) : ControllerBase
     public async Task<IActionResult> CreateAsync(CreateBoardRequest request)
     {
         var userId = User.GetId();
-        
+
         var board = await service.CreateAsync(request, userId);
-        return CreatedAtRoute("GetBoardById", new {id = board.Id}, board);
+        return CreatedAtRoute("GetBoardById", new { id = board.Id }, board);
     }
 
     /// <summary>
@@ -34,7 +34,7 @@ public class BoardsController(IBoardService service) : ControllerBase
     /// <returns>All boards data</returns>
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<BoardResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllAsync() 
+    public async Task<IActionResult> GetAllAsync()
         => Ok(await service.GetAllAsync(User.GetId()));
 
     /// <summary>

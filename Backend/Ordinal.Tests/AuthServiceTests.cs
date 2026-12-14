@@ -15,14 +15,14 @@ public class AuthServiceTests
     private async Task<AppDbContext> GetDbContextAsync()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString()) 
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
         var context = new AppDbContext(options);
         await context.Database.EnsureCreatedAsync();
         return context;
     }
-    
+
     [Theory]
     [InlineData("123")]
     [InlineData("test@")]
@@ -40,11 +40,11 @@ public class AuthServiceTests
             Audience = "test-audience",
             ExpiryMinutes = 60
         });
-        
+
         var service = new AuthService(context, mockAuthService.Object, jwtOptions);
 
         var request = new RegisterRequest(invalidEmail, "TestUser", "Password123");
-        
+
         await Assert.ThrowsAsync<BadRequestException>(() => service.RegisterAsync(request));
     }
 }

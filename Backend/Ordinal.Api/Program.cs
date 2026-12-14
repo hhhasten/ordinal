@@ -144,7 +144,7 @@ try
             ? Results.Ok(new { status = "ok" })
             : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     });
-    
+
     app.Run();
     return 0;
 }

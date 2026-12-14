@@ -7,7 +7,7 @@ public class Board
     public string Description { get; set; } = string.Empty;
 
     public List<Issue> Issues { get; set; } = [];
-    
+
     public int UserId { get; set; }
     public User? User { get; set; }
 }

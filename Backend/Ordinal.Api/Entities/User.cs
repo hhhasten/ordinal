@@ -6,8 +6,8 @@ public class User
     public string Email { get; set; } = string.Empty;
     public string Username { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
-    
+
     public string PasswordHash { get; set; } = string.Empty;
-    
+
     public List<Board> Boards { get; set; } = [];
 }
