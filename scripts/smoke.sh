@@ -2,7 +2,10 @@
 set -euo pipefail
 
 BASE_URL="${BASE_URL:-http://localhost:5000}"
-EMAIL="smoke@example.com"
+STAMP=$(date +%s)
+EMAIL="smoke+$STAMP@example.com"
+EMAIL_UPPER=$(echo "$EMAIL" | tr '[:lower:]' '[:upper:]')
+USERNAME="smoke_$STAMP"
 PASSWORD="Password123"
 
 ASPNETCORE_URLS="$BASE_URL" \
@@ -21,17 +24,17 @@ curl -sf "$BASE_URL/health"
 
 curl -sf -X POST "$BASE_URL/api/auth/register" \
   -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$EMAIL\",\"username\":\"smoke\",\"password\":\"$PASSWORD\"}" > /dev/null
+  -d "{\"email\":\"$EMAIL\",\"username\":\"$USERNAME\",\"password\":\"$PASSWORD\"}" > /dev/null
 
 TOKEN=$(curl -sf -X POST "$BASE_URL/api/auth/login" \
   -H 'Content-Type: application/json' \
-  -d "{\"email\":\"SMOKE@EXAMPLE.COM\",\"password\":\"$PASSWORD\"}" | jq -r .token)
+  -d "{\"email\":\"$EMAIL_UPPER\",\"password\":\"$PASSWORD\"}" | jq -r .token)
 test -n "$TOKEN"
 test "$TOKEN" != "null"
 
 DUP_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/auth/register" \
   -H 'Content-Type: application/json' \
-  -d '{"email":"SMOKE@EXAMPLE.COM","username":"smoke2","password":"Password123"}')
+  -d "{\"email\":\"$EMAIL_UPPER\",\"username\":\"${USERNAME}_2\",\"password\":\"Password123\"}")
 test "$DUP_STATUS" = "409"
 
 BOARD_ID=$(curl -sf -X POST "$BASE_URL/api/boards" \
@@ -57,5 +60,21 @@ curl -sf -X PATCH "$BASE_URL/api/issues/$ISSUE_ID/status" \
 
 UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/boards")
 test "$UNAUTH_STATUS" = "401"
+
+CORS_ORIGIN="http://localhost:5173"
+
+SIMPLE_HEADERS=$(curl -s -D - -o /dev/null "$BASE_URL/health" -H "Origin: $CORS_ORIGIN" | tr -d '\r')
+echo "$SIMPLE_HEADERS" | grep -qi "^access-control-allow-origin: $CORS_ORIGIN$"
+
+PREFLIGHT_HEADERS=$(curl -s -D - -o /dev/null -X OPTIONS "$BASE_URL/api/boards" \
+  -H "Origin: $CORS_ORIGIN" \
+  -H 'Access-Control-Request-Method: GET' | tr -d '\r')
+echo "$PREFLIGHT_HEADERS" | grep -qi "^access-control-allow-origin: $CORS_ORIGIN$"
+
+FOREIGN_HEADERS=$(curl -s -D - -o /dev/null "$BASE_URL/health" -H "Origin: http://evil.example" | tr -d '\r')
+if echo "$FOREIGN_HEADERS" | grep -qi "^access-control-allow-origin:"; then
+  echo "CORS is too permissive: a foreign origin was allowed"
+  exit 1
+fi
 
 echo "Smoke test passed"
