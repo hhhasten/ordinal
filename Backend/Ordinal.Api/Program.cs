@@ -115,6 +115,10 @@ try
         await db.Database.MigrateAsync();
     }
 
+    // Serilog must wrap the exception middleware so it logs the final status code
+    // instead of the raw 500 it would see while the exception is still unwinding.
+    app.UseSerilogRequestLogging();
+
     app.UseMiddleware<GlobalExceptionMiddleware>();
 
     app.UseCors("FrontendPolicy");
@@ -127,8 +131,6 @@ try
         app.MapOpenApi();
         app.MapScalarApiReference();
     }
-
-    app.UseSerilogRequestLogging();
 
     app.UseHttpsRedirection();
 
