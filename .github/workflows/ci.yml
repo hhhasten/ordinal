@@ -78,3 +78,33 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start the stack
+        run: docker compose up -d --build --wait
+
+      - name: Wait for the API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf http://localhost:5000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Check the API documentation
+        run: curl -sf -o /dev/null http://localhost:5000/scalar
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
