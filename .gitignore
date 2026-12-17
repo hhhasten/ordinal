@@ -13,7 +13,6 @@ logs/
 *.suo
 
 .env
-appsettings.Development.json
 *.local.json
 
 pgdata/
