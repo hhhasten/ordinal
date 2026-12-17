@@ -1,0 +1,44 @@
+﻿<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 240px; }
+  body {
+    background: #0d1117;
+    font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    color: #e6edf3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 80px;
+  }
+  .text { display: flex; flex-direction: column; gap: 14px; }
+  .name { font-size: 68px; font-weight: 700; letter-spacing: 4px; line-height: 1; }
+  .tagline {
+    font-size: 15px; font-weight: 500; letter-spacing: 4px;
+    text-transform: uppercase; color: #8b949e;
+  }
+  .stack {
+    display: flex; flex-direction: column; gap: 12px;
+    font-size: 14px; color: #8b949e; letter-spacing: 0.4px;
+    padding-left: 36px; border-left: 1px solid #21262d;
+  }
+  .stack span { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #2f81f7; }
+</style>
+</head>
+<body>
+  <div class="text">
+    <div class="name">ORDINAL</div>
+    <div class="tagline">Kanban board API</div>
+  </div>
+  <div class="stack">
+    <span><i class="dot"></i>ASP.NET Core 10</span>
+    <span><i class="dot"></i>PostgreSQL 16</span>
+    <span><i class="dot"></i>JWT authentication</span>
+    <span><i class="dot"></i>ProblemDetails errors</span>
+  </div>
+</body>
+</html>
