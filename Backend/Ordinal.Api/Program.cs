@@ -88,6 +88,12 @@ try
     {
         options.AddDocumentTransformer((document, _, _) =>
         {
+            document.Info = new OpenApiInfo
+            {
+                Title = "Ordinal API",
+                Version = "v1"
+            };
+
             document.Components ??= new OpenApiComponents();
             document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
             document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
@@ -143,7 +149,9 @@ try
     if (docsEnabled)
     {
         app.MapOpenApi();
-        app.MapScalarApiReference();
+        app.MapScalarApiReference(options => options
+            .WithTitle("Ordinal API")
+            .ExpandAllTags());
     }
 
     app.Run();
