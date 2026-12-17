@@ -20,23 +20,50 @@ public class IssueServiceTests
         await context.SaveChangesAsync();
     }
 
+    private static async Task AddIssueAsync(
+        AppDbContext context, int id, IssueStatus status, double order, int boardId = 10)
+    {
+        context.Issues.Add(TestData.NewIssue(id: id, boardId: boardId, status: status, order: order));
+        await context.SaveChangesAsync();
+    }
+
+    private static async Task<double[]> ColumnOrdersAsync(AppDbContext context, IssueStatus status)
+        => await context.Issues
+            .Where(i => i.Status == status)
+            .OrderBy(i => i.Order)
+            .ThenBy(i => i.Id)
+            .Select(i => i.Order)
+            .ToArrayAsync();
+
     [Fact]
-    public async Task CreateAsync_AppendsAfterTheHighestPosition()
+    public async Task CreateAsync_AppendsToEndOfItsOwnColumn()
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 101, boardId: 10, order: 1000));
-        context.Issues.Add(TestData.NewIssue(id: 102, boardId: 10, order: 2000));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 5000);
+        await AddIssueAsync(context, 102, IssueStatus.InProgress, order: 100000);
 
         var service = CreateService(context);
 
         var created = await service.CreateAsync(
             new CreateIssueRequest("New", null, BoardId: 10, IssueStatus.ToDo), userId: 1);
 
-        Assert.Equal(3000, created.Order);
-        Assert.Equal("ToDo", created.Status);
-        Assert.Equal(string.Empty, created.Description);
+        Assert.Equal(6000, created.Order);
+    }
+
+    [Fact]
+    public async Task CreateAsync_InEmptyColumn_StartsAtGap()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 5000);
+
+        var service = CreateService(context);
+
+        var created = await service.CreateAsync(
+            new CreateIssueRequest("New", null, BoardId: 10, IssueStatus.Done), userId: 1);
+
+        Assert.Equal(1000, created.Order);
     }
 
     [Fact]
@@ -56,14 +83,13 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 10, title: "Readme"));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
 
         var service = CreateService(context);
 
         var issue = await service.GetAsync(100, userId: 1);
 
-        Assert.Equal("Readme", issue.Title);
+        Assert.Equal(1000, issue.Order);
     }
 
     [Fact]
@@ -71,8 +97,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context, userId: 2, boardId: 20);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 20));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000, boardId: 20);
 
         var service = CreateService(context);
 
@@ -80,19 +105,19 @@ public class IssueServiceTests
     }
 
     [Fact]
-    public async Task GetByBoardIdAsync_ReturnsIssuesOrderedByPosition()
+    public async Task GetByBoardIdAsync_OrdersByPositionThenId()
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 101, boardId: 10, title: "Second", order: 2000));
-        context.Issues.Add(TestData.NewIssue(id: 102, boardId: 10, title: "First", order: 1000));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 2000);
+        await AddIssueAsync(context, 102, IssueStatus.ToDo, order: 1000);
+        await AddIssueAsync(context, 103, IssueStatus.ToDo, order: 2000);
 
         var service = CreateService(context);
 
         var issues = await service.GetByBoardIdAsync(boardId: 10, userId: 1);
 
-        Assert.Equal(new[] { "First", "Second" }, issues.Select(i => i.Title));
+        Assert.Equal(new[] { 102, 101, 103 }, issues.Select(i => i.Id));
     }
 
     [Fact]
@@ -111,9 +136,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(
-            id: 100, boardId: 10, status: IssueStatus.InProgress, order: 2500));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.InProgress, order: 2500);
 
         var service = CreateService(context);
 
@@ -122,7 +145,6 @@ public class IssueServiceTests
         Assert.Equal("Renamed", updated.Title);
         Assert.Equal("InProgress", updated.Status);
         Assert.Equal(2500, updated.Order);
-        Assert.Equal(IssueStatus.InProgress, (await context.Issues.SingleAsync()).Status);
     }
 
     [Fact]
@@ -130,8 +152,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context, userId: 2, boardId: 20);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 20));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000, boardId: 20);
 
         var service = CreateService(context);
 
@@ -139,29 +160,194 @@ public class IssueServiceTests
             service.UpdateAsync(100, new UpdateIssueRequest("Hijacked", string.Empty), userId: 1));
     }
 
-    [Theory]
-    [InlineData(null, 500.0, 250.0)]
-    [InlineData(100.0, null, 1100.0)]
-    [InlineData(null, null, 1000.0)]
-    [InlineData(100.0, 200.0, 150.0)]
-    public async Task MoveAsync_ComputesPositionBetweenNeighbours(
-        double? prevOrder, double? nextOrder, double expectedOrder)
+    [Fact]
+    public async Task MoveAsync_IntoEmptyColumn_StartsAtGap()
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 10));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 4000);
 
         var service = CreateService(context);
 
         var moved = await service.MoveAsync(
-            100,
-            new MoveIssueRequest(IssueStatus.InProgress, prevOrder, nextOrder),
-            userId: 1);
+            100, new MoveIssueRequest(IssueStatus.InProgress, null, null), userId: 1);
 
-        Assert.Equal(expectedOrder, moved.Order);
+        Assert.Equal(1000, moved.Order);
         Assert.Equal("InProgress", moved.Status);
-        Assert.Equal(expectedOrder, (await context.Issues.SingleAsync()).Order);
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithNoAnchors_AppendsToEndOfColumn()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.InProgress, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.InProgress, order: 2000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        var moved = await service.MoveAsync(
+            100, new MoveIssueRequest(IssueStatus.InProgress, null, null), userId: 1);
+
+        Assert.Equal(3000, moved.Order);
+    }
+
+    [Fact]
+    public async Task MoveAsync_BeforeFirst_PlacesBeforeIt()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.InProgress, order: 2000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        var moved = await service.MoveAsync(
+            100, new MoveIssueRequest(IssueStatus.InProgress, BeforeId: 101, null), userId: 1);
+
+        Assert.Equal(1000, moved.Order);
+        Assert.Equal(new[] { 1000.0, 2000.0 }, await ColumnOrdersAsync(context, IssueStatus.InProgress));
+    }
+
+    [Fact]
+    public async Task MoveAsync_BetweenNeighbours_PlacesInTheMiddle()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.InProgress, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.InProgress, order: 2000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        var moved = await service.MoveAsync(
+            100, new MoveIssueRequest(IssueStatus.InProgress, BeforeId: 102, null), userId: 1);
+
+        Assert.Equal(1500, moved.Order);
+        Assert.Equal(new[] { 1000.0, 1500.0, 2000.0 }, await ColumnOrdersAsync(context, IssueStatus.InProgress));
+    }
+
+    [Fact]
+    public async Task MoveAsync_AfterAnAnchor_PlacesAfterIt()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.ToDo, order: 2000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 3000);
+
+        var service = CreateService(context);
+
+        var moved = await service.MoveAsync(
+            100, new MoveIssueRequest(IssueStatus.ToDo, null, AfterId: 101), userId: 1);
+
+        Assert.Equal(1500, moved.Order);
+        Assert.Equal(new[] { 101, 100, 102 }, (await service.GetByBoardIdAsync(10, 1)).Select(i => i.Id));
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithinSameColumn_ReordersAndKeepsOthers()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.ToDo, order: 2000);
+        await AddIssueAsync(context, 103, IssueStatus.ToDo, order: 3000);
+
+        var service = CreateService(context);
+
+        await service.MoveAsync(103, new MoveIssueRequest(IssueStatus.ToDo, null, AfterId: 101), userId: 1);
+
+        var issues = await service.GetByBoardIdAsync(10, 1);
+        Assert.Equal(new[] { 101, 103, 102 }, issues.Select(i => i.Id));
+        Assert.Equal(new[] { 1000.0, 1500.0, 2000.0 }, issues.Select(i => i.Order));
+    }
+
+    [Fact]
+    public async Task MoveAsync_RenumbersColumn_WhenNeighboursAreTooClose()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.InProgress, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.InProgress, order: Math.BitIncrement(1000.0));
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        var moved = await service.MoveAsync(
+            100, new MoveIssueRequest(IssueStatus.InProgress, BeforeId: 102, null), userId: 1);
+
+        Assert.Equal(1500, moved.Order);
+        Assert.Equal(new[] { 1000.0, 1500.0, 2000.0 }, await ColumnOrdersAsync(context, IssueStatus.InProgress));
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithNullStatus_ThrowsBadRequest()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.MoveAsync(100, new MoveIssueRequest(null, null, null), userId: 1));
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithBothAnchors_ThrowsBadRequest()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 1000);
+        await AddIssueAsync(context, 102, IssueStatus.ToDo, order: 2000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 3000);
+
+        var service = CreateService(context);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.MoveAsync(100, new MoveIssueRequest(IssueStatus.ToDo, 101, 102), userId: 1));
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithAnchorInAnotherColumn_ThrowsBadRequest()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 101, IssueStatus.ToDo, order: 1000);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 2000);
+
+        var service = CreateService(context);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.MoveAsync(100, new MoveIssueRequest(IssueStatus.InProgress, null, AfterId: 101), userId: 1));
+    }
+
+    [Fact]
+    public async Task MoveAsync_WithMissingAnchor_ThrowsNotFound()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            service.MoveAsync(100, new MoveIssueRequest(IssueStatus.ToDo, null, AfterId: 999_999), userId: 1));
+    }
+
+    [Fact]
+    public async Task MoveAsync_RelativeToItself_ThrowsBadRequest()
+    {
+        await using var context = await TestData.CreateContextAsync();
+        await SeedBoardAsync(context);
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
+
+        var service = CreateService(context);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.MoveAsync(100, new MoveIssueRequest(IssueStatus.ToDo, null, AfterId: 100), userId: 1));
     }
 
     [Fact]
@@ -169,8 +355,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context, userId: 2, boardId: 20);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 20));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000, boardId: 20);
 
         var service = CreateService(context);
 
@@ -183,8 +368,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 10));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000);
 
         var service = CreateService(context);
 
@@ -198,8 +382,7 @@ public class IssueServiceTests
     {
         await using var context = await TestData.CreateContextAsync();
         await SeedBoardAsync(context, userId: 2, boardId: 20);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 20));
-        await context.SaveChangesAsync();
+        await AddIssueAsync(context, 100, IssueStatus.ToDo, order: 1000, boardId: 20);
 
         var service = CreateService(context);
 

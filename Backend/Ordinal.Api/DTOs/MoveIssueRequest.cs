@@ -4,6 +4,6 @@ using Ordinal.Api.Enums;
 namespace Ordinal.Api.DTOs;
 
 public record MoveIssueRequest(
-    [EnumDataType(typeof(IssueStatus))] IssueStatus NewStatus,
-    [Range(0, double.MaxValue)] double? PrevOrder,
-    [Range(0, double.MaxValue)] double? NextOrder);
+    [Required, EnumDataType(typeof(IssueStatus))] IssueStatus? NewStatus,
+    [Range(1, int.MaxValue)] int? BeforeId,
+    [Range(1, int.MaxValue)] int? AfterId);
