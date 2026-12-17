@@ -21,6 +21,7 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
     var connectionString = builder.Configuration.GetConnectionString("Default-PostgreSQL");
+    var docsEnabled = builder.Configuration.GetValue<bool>("ApiDocs:Enabled");
 
     builder.Services.AddOptions<JwtSettings>()
         .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
@@ -124,12 +125,6 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
-    if (app.Environment.IsDevelopment())
-    {
-        app.MapOpenApi();
-        app.MapScalarApiReference();
-    }
-
     app.UseHttpsRedirection();
 
     app.MapControllers();
@@ -141,6 +136,12 @@ try
             ? Results.Ok(new { status = "ok" })
             : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     });
+
+    if (docsEnabled)
+    {
+        app.MapOpenApi();
+        app.MapScalarApiReference();
+    }
 
     app.Run();
     return 0;
