@@ -2,12 +2,15 @@
 using Ordinal.Api.Data;
 using Ordinal.Api.DTOs;
 using Ordinal.Api.Entities;
+using Ordinal.Api.Enums;
 using Ordinal.Api.Exceptions;
 
 namespace Ordinal.Api.Services;
 
 public partial class IssueService(AppDbContext context, ILogger<IssueService> logger) : IIssueService
 {
+    private const double OrderGap = 1000.0;
+
     public async Task<IssueResponse> CreateAsync(CreateIssueRequest request, int userId)
     {
         var boardExists = await context.Boards.AnyAsync(b => b.Id == request.BoardId && b.UserId == userId);
@@ -15,17 +18,17 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
             throw new NotFoundException($"Board with ID {request.BoardId} does not exist or access denied");
 
         var maxOrder = await context.Issues
-            .Where(i => i.BoardId == request.BoardId)
+            .Where(i => i.BoardId == request.BoardId && i.Status == request.Status)
             .Select(i => (double?)i.Order)
             .MaxAsync() ?? 0.0;
 
-        var issue = new Issue()
+        var issue = new Issue
         {
             Title = request.Title,
             Description = request.Description ?? string.Empty,
             BoardId = request.BoardId,
             Status = request.Status,
-            Order = maxOrder + 1000.0
+            Order = maxOrder + OrderGap
         };
 
         context.Issues.Add(issue);
@@ -52,6 +55,7 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
         return await context.Issues
             .Where(i => i.BoardId == boardId)
             .OrderBy(i => i.Order)
+            .ThenBy(i => i.Id)
             .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order))
             .ToListAsync();
     }
@@ -78,18 +82,13 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
 
     public async Task<IssueResponse> MoveAsync(int id, MoveIssueRequest request, int userId)
     {
+        var newStatus = request.NewStatus
+                        ?? throw new BadRequestException("New status is required");
+
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
 
-        double newOrder = (request.PrevOrder, request.NextOrder) switch
-        {
-            (null, { } next) => next / 2.0,
-            ({ } prev, null) => prev + 1000.0,
-            (null, null) => 1000.0,
-            ({ } prev, { } next) => (prev + next) / 2.0
-        };
-
-        issue.Order = newOrder;
-        issue.Status = request.NewStatus;
+        issue.Order = await ResolveOrderAsync(issue, newStatus, request.BeforeId, request.AfterId);
+        issue.Status = newStatus;
 
         await context.SaveChangesAsync();
 
@@ -119,5 +118,87 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
             throw new NotFoundException($"Issue with ID {id} does not exist or access denied");
 
         return issue;
+    }
+
+
+    private async Task<double> ResolveOrderAsync(
+        Issue issue, IssueStatus targetStatus, int? beforeId, int? afterId)
+    {
+        if (beforeId is not null && afterId is not null)
+            throw new BadRequestException("Specify either beforeId or afterId, not both");
+
+        var anchorId = beforeId ?? afterId;
+
+        if (anchorId == issue.Id)
+            throw new BadRequestException("An issue cannot be positioned relative to itself");
+
+        var column = await LoadColumnAsync(issue.BoardId, targetStatus, issue.Id);
+
+        int index;
+
+        if (anchorId is null)
+        {
+            index = column.Count;
+        }
+        else
+        {
+            var anchor = await context.Issues
+                .FirstOrDefaultAsync(i => i.Id == anchorId && i.BoardId == issue.BoardId);
+
+            if (anchor is null)
+                throw new NotFoundException($"Issue with ID {anchorId} does not exist");
+
+            if (anchor.Status != targetStatus)
+                throw new BadRequestException($"Issue with ID {anchorId} is not in the target column");
+
+            index = column.FindIndex(i => i.Id == anchorId);
+
+            if (afterId is not null)
+                index++;
+        }
+
+        var (left, right) = Neighbours(column, index);
+        var order = Between(left, right);
+
+        if (!FitsBetween(order, left, right))
+        {
+            Renumber(column);
+            (left, right) = Neighbours(column, index);
+            order = Between(left, right);
+        }
+
+        return order;
+    }
+
+    private Task<List<Issue>> LoadColumnAsync(int boardId, IssueStatus status, int excludeIssueId)
+        => context.Issues
+            .Where(i => i.BoardId == boardId && i.Status == status && i.Id != excludeIssueId)
+            .OrderBy(i => i.Order)
+            .ThenBy(i => i.Id)
+            .ToListAsync();
+
+    private static (double? Left, double? Right) Neighbours(List<Issue> column, int index)
+    {
+        var left = index > 0 ? column[index - 1].Order : (double?)null;
+        var right = index < column.Count ? column[index].Order : (double?)null;
+
+        return (left, right);
+    }
+
+    private static double Between(double? left, double? right) => (left, right) switch
+    {
+        (null, null) => OrderGap,
+        (null, { } rightOrder) => rightOrder - OrderGap,
+        ({ } leftOrder, null) => leftOrder + OrderGap,
+        ({ } leftOrder, { } rightOrder) => (leftOrder + rightOrder) / 2.0
+    };
+
+    private static bool FitsBetween(double order, double? left, double? right)
+        => (left is null || order > left) && (right is null || order < right);
+
+    private static void Renumber(List<Issue> column)
+    {
+        for (var i = 0; i < column.Count; i++)
+            column[i].Order = (i + 1) * OrderGap;
     }
 }

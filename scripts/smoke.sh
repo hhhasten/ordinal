@@ -55,7 +55,7 @@ test "$ISSUE_ID" != "null"
 curl -sf -X PATCH "$BASE_URL/api/issues/$ISSUE_ID/status" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"newStatus":"InProgress","prevOrder":null,"nextOrder":null}' \
+  -d '{"newStatus":"InProgress"}' \
   | jq -e '.status == "InProgress"'
 
 UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/boards")

@@ -139,31 +139,6 @@ public class IssueServiceTests
             service.UpdateAsync(100, new UpdateIssueRequest("Hijacked", string.Empty), userId: 1));
     }
 
-    [Theory]
-    [InlineData(null, 500.0, 250.0)]
-    [InlineData(100.0, null, 1100.0)]
-    [InlineData(null, null, 1000.0)]
-    [InlineData(100.0, 200.0, 150.0)]
-    public async Task MoveAsync_ComputesPositionBetweenNeighbours(
-        double? prevOrder, double? nextOrder, double expectedOrder)
-    {
-        await using var context = await TestData.CreateContextAsync();
-        await SeedBoardAsync(context);
-        context.Issues.Add(TestData.NewIssue(id: 100, boardId: 10));
-        await context.SaveChangesAsync();
-
-        var service = CreateService(context);
-
-        var moved = await service.MoveAsync(
-            100,
-            new MoveIssueRequest(IssueStatus.InProgress, prevOrder, nextOrder),
-            userId: 1);
-
-        Assert.Equal(expectedOrder, moved.Order);
-        Assert.Equal("InProgress", moved.Status);
-        Assert.Equal(expectedOrder, (await context.Issues.SingleAsync()).Order);
-    }
-
     [Fact]
     public async Task MoveAsync_ForAnotherUsersIssue_ThrowsNotFound()
     {
