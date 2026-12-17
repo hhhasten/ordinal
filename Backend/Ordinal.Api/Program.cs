@@ -109,15 +109,12 @@ try
 
     await using (var scope = app.Services.CreateAsyncScope())
     {
-        // Fail fast on invalid configuration before touching the database.
         _ = scope.ServiceProvider.GetRequiredService<IOptions<JwtSettings>>().Value;
 
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
     }
 
-    // Serilog must wrap the exception middleware so it logs the final status code
-    // instead of the raw 500 it would see while the exception is still unwinding.
     app.UseSerilogRequestLogging();
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
