@@ -32,6 +32,7 @@ jobs:
       JwtSettings__Issuer: OrdinalApi
       JwtSettings__Audience: OrdinalClient
       JwtSettings__ExpiryMinutes: "60"
+      ORDINAL_TEST_DB: Host=localhost;Port=5432;Database=ordinal_tests;Username=postgres;Password=postgres
 
     steps:
       - uses: actions/checkout@v5

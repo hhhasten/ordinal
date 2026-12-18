@@ -4,4 +4,5 @@
   </Folder>
   <Project Path="Ordinal.Api/Ordinal.Api.csproj" />
   <Project Path="Ordinal.Tests/Ordinal.Tests.csproj" />
+  <Project Path="Ordinal.IntegrationTests/Ordinal.IntegrationTests.csproj" />
 </Solution>
