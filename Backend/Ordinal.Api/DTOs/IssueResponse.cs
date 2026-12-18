@@ -5,4 +5,5 @@ public record IssueResponse(
     string Title,
     string Description,
     string Status,
-    double Order);
+    double Order,
+    uint Version);

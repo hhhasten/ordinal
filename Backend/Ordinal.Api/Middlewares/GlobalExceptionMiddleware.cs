@@ -19,6 +19,8 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
                 ConflictException => (409, "Conflict", exception.Message),
                 UnauthorizedException => (401, "Unauthorized", exception.Message),
                 BadRequestException => (400, "Bad Request", exception.Message),
+                PreconditionFailedException => (412, "Precondition Failed", exception.Message),
+                PreconditionRequiredException => (428, "Precondition Required", exception.Message),
                 _ => (500, "Internal Server Error", "An unexpected error occurred.")
             };
 

@@ -56,7 +56,7 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
             .Where(i => i.BoardId == boardId)
             .OrderBy(i => i.Order)
             .ThenBy(i => i.Id)
-            .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order))
+            .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order, i.Version))
             .ToListAsync();
     }
 
@@ -69,30 +69,53 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
         LogIssueDeleted(issue.Id, issue.Title, issue.BoardId);
     }
 
-    public async Task<IssueResponse> UpdateAsync(int id, UpdateIssueRequest request, int userId)
+    public async Task<IssueResponse> UpdateAsync(int id, UpdateIssueRequest request, int userId, uint? expectedVersion = null)
     {
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
+        ApplyExpectedVersion(issue, expectedVersion);
 
         issue.Title = request.Title;
         issue.Description = request.Description;
-        await context.SaveChangesAsync();
+        await PersistChangesAsync();
 
         return MapIssueResponse(issue);
     }
 
-    public async Task<IssueResponse> MoveAsync(int id, MoveIssueRequest request, int userId)
+    public async Task<IssueResponse> MoveAsync(int id, MoveIssueRequest request, int userId, uint? expectedVersion = null)
     {
         var newStatus = request.NewStatus
                         ?? throw new BadRequestException("New status is required");
 
         var issue = await GetIssueAndCheckAccessAsync(id, userId);
+        ApplyExpectedVersion(issue, expectedVersion);
 
         issue.Order = await ResolveOrderAsync(issue, newStatus, request.BeforeId, request.AfterId);
         issue.Status = newStatus;
 
-        await context.SaveChangesAsync();
+        await PersistChangesAsync();
 
         return MapIssueResponse(issue);
+    }
+
+    private async Task PersistChangesAsync()
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new PreconditionFailedException(
+                "The issue was changed by someone else. Reload it and retry with the current version.");
+        }
+    }
+
+    private void ApplyExpectedVersion(Issue issue, uint? expectedVersion)
+    {
+        if (expectedVersion is null)
+            return;
+
+        context.Entry(issue).Property(i => i.Version).OriginalValue = expectedVersion.Value;
     }
 
     [LoggerMessage(
@@ -106,7 +129,7 @@ public partial class IssueService(AppDbContext context, ILogger<IssueService> lo
     public partial void LogIssueCreated(int id, string title, int boardId);
 
     private static IssueResponse MapIssueResponse(Issue issue)
-        => new IssueResponse(issue.Id, issue.Title, issue.Description, issue.Status.ToString(), issue.Order);
+        => new IssueResponse(issue.Id, issue.Title, issue.Description, issue.Status.ToString(), issue.Order, issue.Version);
 
     private async Task<Issue> GetIssueAndCheckAccessAsync(int id, int userId)
     {

@@ -52,11 +52,29 @@ ISSUE_ID=$(curl -sf -X POST "$BASE_URL/api/issues" \
   -d "{\"title\":\"Smoke Issue\",\"description\":\"created by smoke test\",\"boardId\":$BOARD_ID,\"status\":\"ToDo\"}" | jq -r .id)
 test "$ISSUE_ID" != "null"
 
+ISSUE_ETAG=$(curl -sf -D - -o /dev/null "$BASE_URL/api/issues/$ISSUE_ID" \
+  -H "Authorization: Bearer $TOKEN" | tr -d '\r' | awk -F': ' 'tolower($1) == "etag" { print $2 }')
+test -n "$ISSUE_ETAG"
+
+MOVE_WITHOUT_ETAG=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$BASE_URL/api/issues/$ISSUE_ID/status" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"newStatus":"InProgress"}')
+test "$MOVE_WITHOUT_ETAG" = "428"
+
 curl -sf -X PATCH "$BASE_URL/api/issues/$ISSUE_ID/status" \
   -H "Authorization: Bearer $TOKEN" \
+  -H "If-Match: $ISSUE_ETAG" \
   -H 'Content-Type: application/json' \
   -d '{"newStatus":"InProgress"}' \
   | jq -e '.status == "InProgress"'
+
+STALE_MOVE=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH "$BASE_URL/api/issues/$ISSUE_ID/status" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "If-Match: $ISSUE_ETAG" \
+  -H 'Content-Type: application/json' \
+  -d '{"newStatus":"Done"}')
+test "$STALE_MOVE" = "412"
 
 UNAUTH_STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/boards")
 test "$UNAUTH_STATUS" = "401"

@@ -14,4 +14,8 @@ public class Issue
 
     public int BoardId { get; set; }
     public Board? Board { get; set; }
+
+    // PostgreSQL system column xmin, changed by every UPDATE.
+    // Used as an optimistic concurrency token.
+    public uint Version { get; set; }
 }

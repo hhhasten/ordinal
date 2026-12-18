@@ -42,6 +42,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity
                 .Property(i => i.Description)
                 .HasMaxLength(200);
+            entity
+                .Property(i => i.Version)
+                .HasColumnName("xmin")
+                .HasColumnType("xid")
+                .IsRowVersion();
         });
 
         modelBuilder.Entity<User>(entity =>

@@ -41,7 +41,7 @@ public partial class BoardService(AppDbContext context, ILogger<BoardService> lo
                 b.Issues
                     .OrderBy(i => i.Order)
                     .ThenBy(i => i.Id)
-                    .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order))
+                    .Select(i => new IssueResponse(i.Id, i.Title, i.Description, i.Status.ToString(), i.Order, i.Version))
                     .ToList()
             )).ToListAsync();
 
@@ -102,7 +102,8 @@ public partial class BoardService(AppDbContext context, ILogger<BoardService> lo
                 i.Title,
                 i.Description,
                 i.Status.ToString(),
-                i.Order))
+                i.Order,
+                i.Version))
                 .OrderBy(i => i.Order)
                 .ThenBy(i => i.Id)
                 .ToList());
